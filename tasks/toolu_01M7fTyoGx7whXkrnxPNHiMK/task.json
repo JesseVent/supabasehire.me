@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01M7fTyoGx7whXkrnxPNHiMK",
+  "agent_id": "ae58a63cdb683e1c9",
+  "subagent_type": "Explore",
+  "task_description": "Find job-pitch copy",
+  "token_usage": {
+    "input_tokens": 108,
+    "cache_creation_tokens": 146512,
+    "cache_read_tokens": 5835866,
+    "output_tokens": 27975,
+    "api_call_count": 54
+  },
+  "started_at": "2026-12-10T12:47:39.18254+10:30",
+  "completed_at": "2026-12-10T12:52:13.173842+10:30"
+}

@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Hwu3oFwGEHBYg9AVq2ZoXH",
+  "agent_id": "a2bb117314160677d",
+  "subagent_type": "Explore",
+  "task_description": "Map AI functions demo",
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 141553,
+    "cache_read_tokens": 1871238,
+    "output_tokens": 28712,
+    "api_call_count": 19
+  },
+  "started_at": "2026-12-10T12:47:39.176315+10:30",
+  "completed_at": "2026-12-10T12:51:37.257881+10:30"
+}
