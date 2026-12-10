@@ -925,7 +925,7 @@ export default function Home() {
                 className="font-sans text-[22px] leading-none tracking-tight text-foreground"
                 style={{ fontWeight: 800 }}
               >
-                Supabase Dogs Breakfast
+                Supacoat
               </h1>
             </>
           )}

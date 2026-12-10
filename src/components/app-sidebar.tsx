@@ -103,7 +103,7 @@ export function AppSidebar({
             className="truncate font-sans text-[17px] leading-none tracking-tight group-data-[collapsible=icon]:hidden"
             style={{ fontWeight: 800 }}
           >
-            Supabase Dogs Breakfast
+            Supacoat
           </span>
         </div>
       </SidebarHeader>
