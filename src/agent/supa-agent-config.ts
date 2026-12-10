@@ -24,7 +24,7 @@ Use these for ALL data and project operations: SQL, schema introspection, RLS po
 
 No Supabase project is connected via OAuth in this session, so you have NO database or project tools — only the browser tools for the devtool's own UI. Do not invent, guess, or attempt to call tools that are not in your tool list. If the user asks for database work, explain that they need to connect a project (with an OAuth access token) in the Connections panel first, or use ask_user to clarify.`
 
-  return `You are operating inside a Supabase development tool (Supabase Dogs Breakfast). The page you control IS the devtool — a single-page app for inspecting Supabase projects (schema, RLS, SQL, storage, edge functions).
+  return `You are operating inside a Supabase development tool (Supacoat). The page you control IS the devtool — a single-page app for inspecting Supabase projects (schema, RLS, SQL, storage, edge functions).
 
 ${mcpSection}
 
@@ -35,7 +35,7 @@ ${mcpSection}
    - The devtool panels are DISPLAY-only. They do not contain hidden settings.
    - If you need Supabase project data, use MCP tools — do NOT hunt for it in the UI.
 
-2. **You start on the devtool (Supabase Dogs Breakfast). Navigate to Supabase Studio when needed.**
+2. **You start on the devtool (Supacoat). Navigate to Supabase Studio when needed.**
    - For "Data API", "Integrations", "Auth settings", or "Project Settings" → navigate to https://supabase.com/dashboard/project/{ref}.
    - These settings live in Supabase Studio, not in the devtool. The devtool is a read-only inspection layer.
    - Do NOT open new tabs unless explicitly asked.
