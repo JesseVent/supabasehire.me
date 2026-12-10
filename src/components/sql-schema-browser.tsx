@@ -21,7 +21,7 @@ interface DbFunction {
 const DEMO_AI_FUNCTIONS: DbFunction[] = [
   { name: 'ai_summary', arguments: 'text', return_type: 'text' },
   { name: 'ai_classify', arguments: 'text, text[]', return_type: 'text' },
-  { name: 'ai_sentiment', arguments: 'text', return_type: 'jsonb' },
+  { name: 'ai_sentiment', arguments: 'text', return_type: 'text' },
   { name: 'ai_extract', arguments: 'text, text', return_type: 'jsonb' },
   { name: 'ai_embed', arguments: 'text', return_type: 'real[]' },
 ]

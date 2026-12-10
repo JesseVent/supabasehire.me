@@ -38,7 +38,7 @@ export default async function OpengraphImage() {
             }}
           />
           <span style={{ color: '#3ECF8E', fontSize: 28, letterSpacing: 2 }}>
-            supabasehire.me
+            Supabase Dogs Breakfast
           </span>
         </div>
         <div

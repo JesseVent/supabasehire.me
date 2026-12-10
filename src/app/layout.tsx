@@ -127,13 +127,11 @@ export default function RootLayout({
           />
           {/* Fixed h-7 so the sidebar rail can stop exactly above it (see app-sidebar.tsx). */}
           <footer className="h-7 shrink-0 border-t border-border/40 px-6 flex items-center justify-center gap-5 text-[10px]">
-            <span className="font-mono text-muted-foreground">supabasehire.me</span>
+            <span className="font-mono text-muted-foreground">Supabase Dogs Breakfast</span>
             <span className="text-border">·</span>
-            <span className="text-muted-foreground/70">Not affiliated with Supabase</span>
+            <span className="text-muted-foreground/70">Personal project, not an official Supabase product</span>
             <span className="text-border">·</span>
             <a href="https://github.com/JesseVent/supabasehire.me" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground font-medium transition-colors">GitHub</a>
-            <span className="text-border">·</span>
-            <a href="https://www.linkedin.com/in/jessevent/" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground font-medium transition-colors">LinkedIn</a>
           </footer>
         </ThemeProvider>
       </body>

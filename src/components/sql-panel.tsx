@@ -386,44 +386,42 @@ function getAiDemoButtons(provider: AiProvider): AiDemoButton[] {
       label: 'AI: Tagline',
       description: 'Generate a tagline with ai_complete()',
       sql: `select public.ai_complete(
-  'Write a compelling one-sentence pitch for why Supabase should hire Jesse Davies, ' ||
-  'a full-stack developer from Adelaide who built a complete Supabase developer tool ' ||
-  'featuring SQL runner, schema diagrams, RLS inspector, edge function explorer, ' ||
-  'AI agent, and AgentPrism trace visualization — all to apply for this job.'${p}
-) as pitch;`,
+  'Write a one-sentence tagline for a release with these changes: ' ||
+  'CSV export on every table view, saved filters shared across a team, ' ||
+  'and dashboard load time cut from 4 seconds to under 1.'${p}
+) as tagline;`,
     },
     {
       label: 'AI: Summarize text',
       description: 'Summarize a paragraph with ai_complete()',
       sql: `select public.ai_complete(
-  'Jesse Davies is a full-stack developer based in Adelaide, Australia. ' ||
-  'He built this Supabase DevTool from scratch using Next.js, TypeScript, Tailwind, ' ||
-  'and shadcn/ui as a live job application to Supabase. The tool connects to real ' ||
-  'Supabase projects and surfaces schema, RLS policies, edge functions, SQL history, ' ||
-  'storage, and more. He added an AI agent with multi-step tool use, an OpenTelemetry ' ||
-  'trace viewer called AgentPrism, and now Postgres functions that call LLMs inline ' ||
-  'from a SELECT statement — demonstrating end-to-end platform depth.',
+  'Since the update on Tuesday our nightly invoice export has failed three times. ' ||
+  'The job starts at 2am, runs for about ten minutes, then stops with a timeout and ' ||
+  'leaves a half-written CSV in the bucket. Re-running it by hand in the morning works, ' ||
+  'so the data is fine, but finance starts at 7am and has had no file waiting twice ' ||
+  'this week. We have around 40,000 invoices a month and nothing on our side changed. ' ||
+  'Can someone check whether the export timeout was lowered in the last release?',
   system_text => 'Summarize the following in one sentence.'${p}
 ) as summary;`,
     },
     {
       label: 'AI: Summarize rows',
       description: 'Summarize rows with ai_complete(), one model call per row',
-      sql: `with reasons (id, content) as (
+      sql: `with tickets (id, content) as (
   values
-    (1, 'Jesse Davies built an entire Supabase developer tool as his job application. Not a cover letter. Not a portfolio link. A fully functional devtool. With dark mode. Who does that?'),
-    (2, 'His app has a SQL runner, schema diagrams, RLS inspector, edge function explorer, AI agent, OTel trace viewer, AND now Postgres functions that call LLMs mid-SELECT. He did not know when to stop. Supabase should reward this behaviour.'),
-    (3, 'Jesse is from Adelaide, which means he will never complain about timezone meetings because anything beats 3am Sydney standups. True remote-first energy. Hire accordingly.'),
-    (4, 'He hit undocumented Supabase API edge cases — new key formats, opaque JWT exchange flows, Management API quirks — debugged them without filing a single angry GitHub issue, and shipped anyway. Saint-level patience.'),
-    (5, 'Jesse built the tool he wished existed. Then he used the tool to apply for the job that would let him build more tools. This is either the most unhinged thing anyone has done or exactly the kind of person Supabase needs. Probably both.')
+    (1, 'I was charged twice for the March invoice. The second charge appeared two days after the first and my bank shows both as settled. Please refund one of them.'),
+    (2, 'The password reset email never arrives. I have tried three times this morning, checked spam, and asked a colleague on the same domain who has the same problem.'),
+    (3, 'The dashboard takes around 20 seconds to load since last week. It used to be instant. It is worst on the orders page with the date filter set to the last 90 days.'),
+    (4, 'We are moving from the Team plan to Enterprise next month. Can we keep our current workspace and its history, or do we need to export and import everything?'),
+    (5, 'The mobile app logs me out every time I switch to another app and come back. This started after the latest update on Android 15.')
 )
 select
   id,
   public.ai_complete(
     content,
-    system_text => 'Summarize this in one punchy sentence.'${p}
-  ) as why_hire_jesse
-from reasons
+    system_text => 'Summarize this support ticket in one short sentence.'${p}
+  ) as summary
+from tickets
 order by id;`,
     },
     {
@@ -431,11 +429,13 @@ order by id;`,
       description: 'Classify each row into a category with ai_classify()',
       sql: `with feedback (id, body) as (
   values
-    (1, 'This devtool is incredible — it made debugging RLS policies trivial.'),
-    (2, 'The schema diagrams keep crashing on large projects. Really frustrating.'),
-    (3, 'It works, I guess. Took a while to connect.')
+    (1, 'The new CSV export saved our finance team hours this month.'),
+    (2, 'Search keeps timing out on large workspaces. Really frustrating.'),
+    (3, 'Setup took about ten minutes. It does what the docs say.')
 )
 select
+  id,
+  body,
   public.ai_classify(
     body,
     categories => array['praise', 'complaint', 'neutral']${p}
@@ -447,17 +447,16 @@ order by id;`,
       label: 'AI: Sentiment',
       description: 'Get a sentiment label with ai_sentiment()',
       sql: `select public.ai_sentiment(
-  'I cannot believe how polished this Supabase devtool is — schema introspection, ' ||
-  'an RLS inspector, an AI agent, and now inline LLM calls straight from SQL. ' ||
-  'This is the kind of platform depth that makes you want to build everything on Supabase.'${p}
+  'Support answered within the hour and the fix was live the same afternoon. ' ||
+  'We had been stuck on this import error for a week before we wrote in.'${p}
 ) as sentiment;`,
     },
     {
       label: 'AI: Extract',
       description: 'Pull structured fields out of text as JSON with ai_extract()',
       sql: `select public.ai_extract(
-  'Hi, I''m Jesse Davies (jesse@example.com) calling from Adelaide on +61 400 000 000. ' ||
-  'I applied for the DX Engineer role at Supabase last week.',
+  'Hi, this is Priya Nair (priya@example.com) from Northwind in Melbourne, +61 400 000 000. ' ||
+  'I''m the operations lead and I need to add 12 seats to our plan.',
   schema_hint => 'name, email, location, phone, company, role'${p}
 ) as extracted;`,
     },
@@ -466,7 +465,7 @@ order by id;`,
       description: 'Generate an embedding vector with ai_embed() (returns real[])',
       sql: `select array_length(
   public.ai_embed(
-    'Hire Jesse Davies — he built a full Supabase developer tool as his job application.'${p}
+    'Password reset email never arrives'${p}
   ),
   1
 ) as dimensions;`,
@@ -475,8 +474,8 @@ order by id;`,
       label: 'AI: Translate',
       description: 'Translate text with ai_translate()',
       sql: `select public.ai_translate(
-  'Jesse built a complete Supabase developer tool — schema, RLS, edge functions, an AI agent, ' ||
-  'and inline LLM calls from SQL — just to apply for this job.',
+  'Thanks for getting in touch. We have refunded the duplicate charge, ' ||
+  'and it should appear on your statement within five business days.',
   target_language => 'French'${p}
 ) as translation;`,
     },
@@ -484,28 +483,28 @@ order by id;`,
       label: 'AI: Redact',
       description: 'Strip PII from text with ai_redact()',
       sql: `select public.ai_redact(
-  'Logged in as jesse@example.com from +61 400 000 000. SSN 123-45-6789 verified identity.',
+  'Logged in as priya@example.com from +61 400 000 000. SSN 123-45-6789 verified identity.',
   entity_types => array['email', 'phone', 'ssn']${p}
 ) as redacted;`,
     },
     {
       label: 'AI: Summarize agg',
       description: 'GROUP BY → one ai_summarize_agg() call per group',
-      sql: `with pitches (audience, content) as (
+      sql: `with tickets (topic, content) as (
   values
-    ('hiring',  'Jesse built a full Supabase devtool as his job application.'),
-    ('hiring',  'It ships a SQL runner, RLS inspector, AI agent, and OTel traces.'),
-    ('hiring',  'He debugged undocumented Supabase API edge cases and shipped anyway.'),
-    ('product', 'The inline ai_* SQL functions let you call LLMs from a SELECT.'),
-    ('product', 'ai_summarize_agg collapses a whole GROUP BY into one model call.'),
-    ('product', 'AgentPrism visualizes the agent loop with OpenTelemetry spans.')
+    ('billing',     'Charged twice for the March invoice.'),
+    ('billing',     'The invoice PDF shows the wrong company address.'),
+    ('billing',     'Annual plan renewed at the old price, not the quoted one.'),
+    ('performance', 'Dashboard takes 20 seconds to load since last week.'),
+    ('performance', 'Search times out on workspaces with over 10,000 records.'),
+    ('performance', 'Nightly export stops with a timeout after ten minutes.')
 )
 select
-  audience,
+  topic,
   public.ai_summarize_agg(content) as collective_summary
-from pitches
-group by audience
-order by audience;`,
+from tickets
+group by topic
+order by topic;`,
     },
     {
       label: 'AI: Extract agg',
@@ -531,54 +530,68 @@ order by channel;`,
 const AI_DEMO_MOCK: Record<string, Array<Record<string, unknown>>> = {
   'AI: Tagline': [
     {
-      pitch:
-        'Hire Jesse Davies — the developer who built a full Supabase dev tool from scratch, shipped AgentPrism trace visualization, and wired LLMs directly into Postgres, all just to apply for this job.',
+      tagline:
+        'Export any table to CSV, share saved filters with your team, and load dashboards in under a second.',
     },
   ],
   'AI: Summarize text': [
     {
       summary:
-        'Jesse Davies is an Adelaide-based full-stack developer who built a comprehensive Supabase DevTool as a live job application, showcasing deep platform expertise across schema introspection, RLS, edge functions, AI agents, and OpenTelemetry tracing. His latest addition — Postgres functions that call LLMs inline from a SELECT statement — demonstrates his ability to combine database primitives with modern AI capabilities end-to-end.',
+        "Since Tuesday's update the 2am invoice export has timed out three times after about ten minutes, leaving a partial CSV, and the customer asks whether the export timeout was lowered in the last release.",
     },
   ],
   'AI: Summarize rows': [
     {
       id: 1,
-      why_hire_jesse:
-        'Jesse submitted a fully functional devtool with dark mode as his job application. Not a cover letter — an app. Supabase should at minimum be curious.',
+      summary: 'Customer was charged twice for the March invoice and wants one charge refunded.',
     },
     {
       id: 2,
-      why_hire_jesse:
-        'He built a SQL runner, AI agent, OTel trace viewer, AND inline LLM calls from Postgres. He did not know when to stop. This is a feature, not a bug.',
+      summary: "Password reset emails are not arriving for anyone on the customer's domain.",
     },
     {
       id: 3,
-      why_hire_jesse:
-        'Adelaide-based, which means zero timezone excuses and maximum remote-work discipline. He ships while the rest of the world is asleep.',
+      summary:
+        'The dashboard has taken about 20 seconds to load since last week, worst on the orders page with a 90-day filter.',
     },
     {
       id: 4,
-      why_hire_jesse:
-        'He hit undocumented Supabase API edge cases, debugged them without a single angry GitHub issue, and shipped anyway. This man has the patience of a saint and the output of three interns.',
+      summary:
+        'Customer asks whether their workspace and history carry over when moving from Team to Enterprise.',
     },
     {
       id: 5,
-      why_hire_jesse:
-        'He built the tool he wished existed, then used it to apply for the job. This is either deranged or genius. Supabase, of all companies, should recognise the difference is small.',
+      summary:
+        'The Android 15 app logs the user out whenever they switch apps, since the latest update.',
     },
   ],
-  'AI: Classify': [{ category: 'praise' }, { category: 'complaint' }, { category: 'neutral' }],
+  'AI: Classify': [
+    {
+      id: 1,
+      body: 'The new CSV export saved our finance team hours this month.',
+      category: 'praise',
+    },
+    {
+      id: 2,
+      body: 'Search keeps timing out on large workspaces. Really frustrating.',
+      category: 'complaint',
+    },
+    {
+      id: 3,
+      body: 'Setup took about ten minutes. It does what the docs say.',
+      category: 'neutral',
+    },
+  ],
   'AI: Sentiment': [{ sentiment: 'positive' }],
   'AI: Extract': [
     {
       extracted: {
-        name: 'Jesse Davies',
-        email: 'jesse@example.com',
-        location: 'Adelaide',
+        name: 'Priya Nair',
+        email: 'priya@example.com',
+        location: 'Melbourne',
         phone: '+61 400 000 000',
-        company: 'Supabase',
-        role: 'DX Engineer',
+        company: 'Northwind',
+        role: 'Operations lead',
       },
     },
   ],
@@ -586,7 +599,7 @@ const AI_DEMO_MOCK: Record<string, Array<Record<string, unknown>>> = {
   'AI: Translate': [
     {
       translation:
-        'Jesse a construit un outil de développement Supabase complet — schéma, RLS, fonctions edge, un agent IA et des appels LLM en ligne depuis SQL — juste pour postuler à ce poste.',
+        'Merci de nous avoir contactés. Nous avons remboursé le prélèvement en double, et il devrait apparaître sur votre relevé sous cinq jours ouvrés.',
     },
   ],
   'AI: Redact': [
@@ -596,14 +609,14 @@ const AI_DEMO_MOCK: Record<string, Array<Record<string, unknown>>> = {
   ],
   'AI: Summarize agg': [
     {
-      audience: 'hiring',
+      topic: 'billing',
       collective_summary:
-        'Jesse submitted a fully-featured Supabase devtool as his job application — covering a SQL runner, RLS inspector, AI agent, and OTel traces — and shipped it despite hitting undocumented API edge cases.',
+        'Customers report billing errors: a duplicate charge, a wrong address on the invoice PDF, and a renewal at the old price.',
     },
     {
-      audience: 'product',
+      topic: 'performance',
       collective_summary:
-        'The tool adds inline ai_* SQL functions (including a GROUP BY aggregate that collapses a whole group into one model call) and AgentPrism, which visualizes the agent loop with OpenTelemetry spans.',
+        'Customers report slowness and timeouts across the dashboard, search on large workspaces, and the nightly export.',
     },
   ],
   'AI: Extract agg': [
@@ -1123,7 +1136,7 @@ export function SQLPanel() {
           <AlertTriangle className="size-3" />
           {isDemo
             ? 'Demo mode — results are simulated'
-            : 'Management API access — use with caution'}
+            : 'Runs against your live database — use with caution'}
         </span>
       </div>
 
@@ -1531,7 +1544,7 @@ export function SQLPanel() {
                   ))}
               </button>
               <span className="ml-auto">
-                {isDemo ? 'Simulated · no database contacted' : 'Read-only role · Management API'}
+                {isDemo ? 'Simulated · no database contacted' : 'Runs via Supabase MCP'}
               </span>
             </div>
           </div>
