@@ -1460,46 +1460,44 @@ export function SQLPanel() {
 
                 {resultRows.length > 0 && columnKeys.length > 0 && (
                   <div className="max-h-[34vh] overflow-auto">
-                    <div
-                      className="grid min-w-max border-b border-border font-mono text-[10px] uppercase tracking-wider text-muted-foreground"
-                      style={{
-                        gridTemplateColumns: `repeat(${columnKeys.length}, minmax(110px, 1fr))`,
-                      }}
-                    >
-                      {columnKeys.map((key) => (
-                        <span
-                          key={key}
-                          className="truncate border-r border-border px-4 py-1.5 last:border-r-0"
-                        >
-                          {key}
-                        </span>
-                      ))}
-                    </div>
-                    {resultRows.slice(0, 50).map((row, rowIdx) => (
-                      <div
-                        key={`row-${rowIdx}`}
-                        className="grid min-w-max border-b border-border/60 font-mono text-xs text-foreground/70 last:border-b-0 hover:bg-secondary/50"
-                        style={{
-                          gridTemplateColumns: `repeat(${columnKeys.length}, minmax(110px, 1fr))`,
-                        }}
-                      >
-                        {columnKeys.map((key) => (
-                          <span
-                            key={key}
-                            className="truncate border-r border-border/60 px-4 py-1.5 last:border-r-0"
-                            title={row[key] === null ? 'NULL' : String(row[key])}
+                    {/* One table, so every row shares the same column widths; long text wraps. */}
+                    <table className="w-full border-collapse text-left font-mono">
+                      <thead className="sticky top-0 bg-card text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <tr>
+                          {columnKeys.map((key) => (
+                            <th
+                              key={key}
+                              className="whitespace-nowrap border-b border-r border-border px-4 py-1.5 font-normal last:border-r-0"
+                            >
+                              {key}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="text-xs text-foreground/70">
+                        {resultRows.slice(0, 50).map((row, rowIdx) => (
+                          <tr
+                            key={`row-${rowIdx}`}
+                            className="border-b border-border/60 last:border-b-0 hover:bg-secondary/50"
                           >
-                            {row[key] === null ? (
-                              <span className="italic text-muted-foreground">NULL</span>
-                            ) : typeof row[key] === 'object' ? (
-                              JSON.stringify(row[key])
-                            ) : (
-                              String(row[key])
-                            )}
-                          </span>
+                            {columnKeys.map((key) => (
+                              <td
+                                key={key}
+                                className="max-w-[72ch] whitespace-pre-wrap break-words border-r border-border/60 px-4 py-1.5 align-top last:border-r-0"
+                              >
+                                {row[key] === null ? (
+                                  <span className="italic text-muted-foreground">NULL</span>
+                                ) : typeof row[key] === 'object' ? (
+                                  JSON.stringify(row[key])
+                                ) : (
+                                  String(row[key])
+                                )}
+                              </td>
+                            ))}
+                          </tr>
                         ))}
-                      </div>
-                    ))}
+                      </tbody>
+                    </table>
                     {resultRows.length > 50 && (
                       <p className="px-4 py-2 text-center text-xs text-muted-foreground">
                         Showing 50 of {resultRows.length} rows
