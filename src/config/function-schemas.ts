@@ -5,7 +5,7 @@ export const BUILT_IN_FUNCTION_SCHEMAS: Record<string, string> = {
   ai: [
     '@description General-purpose AI helper backing the public.ai_* SQL functions.',
     '  Two providers: "openai" (chat completions + embeddings, needs OPENAI_API_KEY)',
-    '  and "supabase" (built-in inference, no key, default model mistral).',
+    '  and "supabase" (local only, needs AI_INFERENCE_API_HOST, default model mistral).',
     '  Called synchronously from Postgres via the http extension.',
     '',
     '  Actions (the `action` body field):',
