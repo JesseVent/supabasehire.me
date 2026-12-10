@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -36,9 +37,9 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { track } from '@/lib/analytics'
 import { apiFetch } from '@/lib/api-auth'
 import type { CatalogColumn, CatalogTable, SupabaseConnection } from '@/lib/supabase-types'
-import { track } from '@/lib/analytics'
 
 const DEMO_CATALOG_TABLES: CatalogTable[] = [
   {
@@ -862,6 +863,7 @@ export function DataCatalogPanel({
   const [isSettingUp, setIsSettingUp] = useState(false)
   const [isProfilingAll, setIsProfilingAll] = useState(false)
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
+  const [isClearing, setIsClearing] = useState(false)
   const [reprofilingTable, setReprofilingTable] = useState<string | null>(null)
   const [generatingTable, setGeneratingTable] = useState<string | null>(null)
   const [committingTable, setCommittingTable] = useState<string | null>(null)
@@ -1061,6 +1063,34 @@ export function DataCatalogPanel({
     )
     await loadCatalog()
     setIsGeneratingAll(false)
+  }
+
+  const handleClearDescriptions = async () => {
+    if (!activeConnection) return
+    if (
+      !window.confirm(
+        'Clear every AI description in the catalog? Comments already committed to the schema are not touched.'
+      )
+    )
+      return
+    setIsClearing(true)
+    try {
+      const res = await apiFetch('/api/sql', activeConnection, {
+        query:
+          'UPDATE catalog_columns SET ai_description = NULL; UPDATE catalog_tables SET ai_description = NULL;',
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        toast.error('Clear failed', { description: data.error })
+      } else {
+        toast.success('AI descriptions cleared')
+        await loadCatalog()
+      }
+    } catch {
+      toast.error('Clear failed')
+    } finally {
+      setIsClearing(false)
+    }
   }
 
   const handleCommit = async (table: CatalogTable) => {
@@ -1275,6 +1305,24 @@ export function DataCatalogPanel({
               <Sparkles className="size-3.5" />
             )}
             Generate All AI
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={
+              isDemoMode
+                ? () => toast.info('Connect to a real project to clear AI descriptions')
+                : handleClearDescriptions
+            }
+            disabled={isClearing || isGeneratingAll}
+            className="gap-1.5"
+          >
+            {isClearing ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="size-3.5" />
+            )}
+            Clear descriptions
           </Button>
         </div>
       </div>
