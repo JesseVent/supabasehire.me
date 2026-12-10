@@ -1,0 +1,560 @@
+i now have the job at supabase so can we make it a little bit less cringe... especially the ai functions i want to demo those
+
+---
+
+<task-notification>
+<task-id>a2bb117314160677d</task-id>
+<tool-use-id>toolu_01Hwu3oFwGEHBYg9AVq2ZoXH</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jvent-Dev-supabase-supabase-devtool/4070e685-2a51-459c-a021-a99e4fede3ac/tasks/a2bb117314160677d.output</output-file>
+<status>completed</status>
+<summary>Agent "Map AI functions demo" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I've mapped the whole feature. The main points:
+
+- **Content:** 8 of the 11 AI demos are a hiring pitch for "Jesse Davies". Their canned Demo Mode results say the same kind of thing ("Hire accordingly", "the output of three interns", "either deranged or genius").
+- **Live risk:** the "Supabase AI" provider probably can't work from this panel at all. I traced this through the code but did not run it.
+- **Stale files:** the in-repo SQL migration and edge function are older than the extension the demos depend on. Applying or deploying either one would break the live demos.
+- **Uncommitted work:** none of the modified files touch this feature.
+
+## 1. Files involved
+
+**In this repo**
+
+| File | Role |
+|---|---|
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/components/sql-panel.tsx` | The demo list (`getAiDemoButtons`, 380–528), the Demo Mode canned results (`AI_DEMO_MOCK`, 531–640), the local check (`supportsLocalInference`, 370–378), the provider state (831–836), the demo runner (`runAiDemo`, 973–1034) and the menu UI (1218–1292) |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/components/sql-schema-browser.tsx` | The "AI functions" list in the left rail. The Demo Mode list is at 21–27, the live fetch at 126–143, the UI at 295–323 |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/lib/sql-error-messages.ts` | `withAiInstallHint` (23–30), `unwrapMcpError` (7–17), `firstLine` (33–35) |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/app/api/sql/route.ts` | The SQL API route. It runs queries through the hosted MCP `execute_sql` tool |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/app/api/database/views-functions/route.ts` | Feeds the schema browser's `ai_*` list |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/lib/mcp-server-client.ts`, `/Users/jvent/Dev/supabase/supabase-devtool/src/lib/supabase-mcp-client.ts` (`projectRefFromUrl` at 158–166), `/Users/jvent/Dev/supabase/supabase-devtool/src/lib/api-auth.ts` (`apiFetch` at 244+) | How a query reaches the project |
+| `/Users/jvent/Dev/supabase/supabase-devtool/supabase/functions/ai/index.ts` | The `ai` edge function. **Stale**, see §6 |
+| `/Users/jvent/Dev/supabase/supabase-devtool/supabase/migrations/20260604000000_ai_functions.sql` | The SQL `ai_*` functions with placeholders. **Stale**, see §6 |
+| `/Users/jvent/Dev/supabase/supabase-devtool/extension/ai-sql/README.md` | A note saying the extension "moved" to `JesseVent/supa_aisql` |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/config/function-schemas.ts` (5–35) | Description text for the `ai` function, shown in the Edge Functions panel (`edge-functions-panel.tsx:104`) |
+| `/Users/jvent/Dev/supabase/supabase-devtool/src/components/sql-highlight.test.ts` (48–57), `/Users/jvent/Dev/supabase/supabase-devtool/src/lib/sql-error-messages.test.ts` | Tests |
+| `/Users/jvent/Dev/supabase/supabase-devtool/README.md` (lines 3, 16, 204) | Docs. There are no other docs for this feature, and `CLAUDE.md` doesn't mention it |
+
+**Outside this repo, but it is what actually runs.** The demos depend on the `supa_aisql` extension. Its source is at `/Users/jvent/Dev/supabase/supabase-aisql/`:
+- `supa_aisql--1.0.1.sql` holds the functions. `public._ai_call` is at 735–796, `ai.deploy()` at 568, `ai.status()` at 715.
+- `src/actions.ts` holds the prompts.
+- `src/edge.ts` and `functions/ai/index.ts` hold the edge function source that `ai.deploy()` deploys.
+
+I only read enough of that repo to confirm signatures, prompts and error strings. I did not check which version is actually published on database.dev.
+
+**Sample data:** every demo uses inline literals (string literals or `values` lists). None needs a table, and nothing is seeded.
+
+## 2. The demos (`sql-panel.tsx`)
+
+`${p}` is empty when OpenAI is selected and `, provider =&gt; 'supabase'` when Supabase AI is selected (line 382). The two aggregate demos never get `${p}`.
+
+**1. `'AI: Tagline'` / `'Generate a tagline with ai_complete()'`** (386–393)
+```sql
+select public.ai_complete(
+  'Write a compelling one-sentence pitch for why Supabase should hire Jesse Davies, ' ||
+  'a full-stack developer from Adelaide who built a complete Supabase developer tool ' ||
+  'featuring SQL runner, schema diagrams, RLS inspector, edge function explorer, ' ||
+  'AI agent, and AgentPrism trace visualization — all to apply for this job.'${p}
+) as pitch;
+```
+Demo Mode result (535): `'Hire Jesse Davies — the developer who built a full Supabase dev tool from scratch, shipped AgentPrism trace visualization, and wired LLMs directly into Postgres, all just to apply for this job.'`
+
+**2. `'AI: Summarize text'` / `'Summarize a paragraph with ai_complete()'`** (396–407)
+```sql
+select public.ai_complete(
+  'Jesse Davies is a full-stack developer based in Adelaide, Australia. ' ||
+  'He built this Supabase DevTool from scratch using Next.js, TypeScript, Tailwind, ' ||
+  'and shadcn/ui as a live job application to Supabase. The tool connects to real ' ||
+  'Supabase projects and surfaces schema, RLS policies, edge functions, SQL history, ' ||
+  'storage, and more. He added an AI agent with multi-step tool use, an OpenTelemetry ' ||
+  'trace viewer called AgentPrism, and now Postgres functions that call LLMs inline ' ||
+  'from a SELECT statement — demonstrating end-to-end platform depth.',
+  system_text =&gt; 'Summarize the following in one sentence.'${p}
+) as summary;
+```
+Demo Mode result (541): `'Jesse Davies is an Adelaide-based full-stack developer who built a comprehensive Supabase DevTool as a live job application, showcasing deep platform expertise across schema introspection, RLS, edge functions, AI agents, and OpenTelemetry tracing. His latest addition — Postgres functions that call LLMs inline from a SELECT statement — demonstrates his ability to combine database primitives with modern AI capabilities end-to-end.'` The prompt asks for one sentence, but this canned result is two.
+
+**3. `'AI: Summarize rows'` / `'Summarize rows with ai_complete(), one model call per row'`** (410–427)
+```sql
+with reasons (id, content) as (
+  values
+    (1, 'Jesse Davies built an entire Supabase developer tool as his job application. Not a cover letter. Not a portfolio link. A fully functional devtool. With dark mode. Who does that?'),
+    (2, 'His app has a SQL runner, schema diagrams, RLS inspector, edge function explorer, AI agent, OTel trace viewer, AND now Postgres functions that call LLMs mid-SELECT. He did not know when to stop. Supabase should reward this behaviour.'),
+    (3, 'Jesse is from Adelaide, which means he will never complain about timezone meetings because anything beats 3am Sydney standups. True remote-first energy. Hire accordingly.'),
+    (4, 'He hit undocumented Supabase API edge cases — new key formats, opaque JWT exchange flows, Management API quirks — debugged them without filing a single angry GitHub issue, and shipped anyway. Saint-level patience.'),
+    (5, 'Jesse built the tool he wished existed. Then he used the tool to apply for the job that would let him build more tools. This is either the most unhinged thing anyone has done or exactly the kind of person Supabase needs. Probably both.')
+)
+select
+  id,
+  public.ai_complete(
+    content,
+    system_text =&gt; 'Summarize this in one punchy sentence.'${p}
+  ) as why_hire_jesse
+from reasons
+order by id;
+```
+Demo Mode results (544–570), column `why_hire_jesse`:
+- `'Jesse submitted a fully functional devtool with dark mode as his job application. Not a cover letter — an app. Supabase should at minimum be curious.'`
+- `'He built a SQL runner, AI agent, OTel trace viewer, AND inline LLM calls from Postgres. He did not know when to stop. This is a feature, not a bug.'`
+- `'Adelaide-based, which means zero timezone excuses and maximum remote-work discipline. He ships while the rest of the world is asleep.'`
+- `'He hit undocumented Supabase API edge cases, debugged them without a single angry GitHub issue, and shipped anyway. This man has the patience of a saint and the output of three interns.'`
+- `'He built the tool he wished existed, then used it to apply for the job. This is either deranged or genius. Supabase, of all companies, should recognise the difference is small.'`
+
+**4. `'AI: Classify'` / `'Classify each row into a category with ai_classify()'`** (430–444)
+```sql
+with feedback (id, body) as (
+  values
+    (1, 'This devtool is incredible — it made debugging RLS policies trivial.'),
+    (2, 'The schema diagrams keep crashing on large projects. Really frustrating.'),
+    (3, 'It works, I guess. Took a while to connect.')
+)
+select
+  public.ai_classify(
+    body,
+    categories =&gt; array['praise', 'complaint', 'neutral']${p}
+  ) as category
+from feedback
+order by id;
+```
+Demo Mode result (571): `praise`, `complaint`, `neutral`. The query only selects `category`, so the results can't be matched back to their input rows.
+
+**5. `'AI: Sentiment'` / `'Get a sentiment label with ai_sentiment()'`** (447–453)
+```sql
+select public.ai_sentiment(
+  'I cannot believe how polished this Supabase devtool is — schema introspection, ' ||
+  'an RLS inspector, an AI agent, and now inline LLM calls straight from SQL. ' ||
+  'This is the kind of platform depth that makes you want to build everything on Supabase.'${p}
+) as sentiment;
+```
+Demo Mode result (572): `positive`.
+
+**6. `'AI: Extract'` / `'Pull structured fields out of text as JSON with ai_extract()'`** (456–462)
+```sql
+select public.ai_extract(
+  'Hi, I''m Jesse Davies (jesse@example.com) calling from Adelaide on +61 400 000 000. ' ||
+  'I applied for the DX Engineer role at Supabase last week.',
+  schema_hint =&gt; 'name, email, location, phone, company, role'${p}
+) as extracted;
+```
+Demo Mode result (573–584): `{name:'Jesse Davies', email:'jesse@example.com', location:'Adelaide', phone:'+61 400 000 000', company:'Supabase', role:'DX Engineer'}`.
+
+**7. `'AI: Embed'` / `'Generate an embedding vector with ai_embed() (returns real[])'`** (465–473)
+```sql
+select array_length(
+  public.ai_embed(
+    'Hire Jesse Davies — he built a full Supabase developer tool as his job application.'${p}
+  ),
+  1
+) as dimensions;
+```
+Demo Mode result (585): `{ dimensions: 1536 }`. With the Supabase provider this demo always fails, because embeddings are OpenAI-only.
+
+**8. `'AI: Translate'` / `'Translate text with ai_translate()'`** (475–481)
+```sql
+select public.ai_translate(
+  'Jesse built a complete Supabase developer tool — schema, RLS, edge functions, an AI agent, ' ||
+  'and inline LLM calls from SQL — just to apply for this job.',
+  target_language =&gt; 'French'${p}
+) as translation;
+```
+Demo Mode result (589): `'Jesse a construit un outil de développement Supabase complet — schéma, RLS, fonctions edge, un agent IA et des appels LLM en ligne depuis SQL — juste pour postuler à ce poste.'`
+
+**9. `'AI: Redact'` / `'Strip PII from text with ai_redact()'`** (484–489)
+```sql
+select public.ai_redact(
+  'Logged in as jesse@example.com from +61 400 000 000. SSN 123-45-6789 verified identity.',
+  entity_types =&gt; array['email', 'phone', 'ssn']${p}
+) as redacted;
+```
+Demo Mode result (594): `'Logged in as [REDACTED] from [REDACTED]. [REDACTED] verified identity.'`
+
+**10. `'AI: Summarize agg'` / `'GROUP BY → one ai_summarize_agg() call per group'`** (492–508). This one has no provider parameter.
+```sql
+with pitches (audience, content) as (
+  values
+    ('hiring',  'Jesse built a full Supabase devtool as his job application.'),
+    ('hiring',  'It ships a SQL runner, RLS inspector, AI agent, and OTel traces.'),
+    ('hiring',  'He debugged undocumented Supabase API edge cases and shipped anyway.'),
+    ('product', 'The inline ai_* SQL functions let you call LLMs from a SELECT.'),
+    ('product', 'ai_summarize_agg collapses a whole GROUP BY into one model call.'),
+    ('product', 'AgentPrism visualizes the agent loop with OpenTelemetry spans.')
+)
+select
+  audience,
+  public.ai_summarize_agg(content) as collective_summary
+from pitches
+group by audience
+order by audience;
+```
+Demo Mode results (597–608): the `hiring` row reads `'Jesse submitted a fully-featured Supabase devtool as his job application — covering a SQL runner, RLS inspector, AI agent, and OTel traces — and shipped it despite hitting undocumented API edge cases.'` The `product` row reads `'The tool adds inline ai_* SQL functions (including a GROUP BY aggregate that collapses a whole group into one model call) and AgentPrism, which visualizes the agent loop with OpenTelemetry spans.'`
+
+**11. `'AI: Extract agg'` / `'GROUP BY → extract entities across each group with ai_extract_agg()'`** (511–525). No provider parameter. This is the only demo with neutral content.
+```sql
+with threads (channel, message) as (
+  values
+    ('sales',   'Hi, I''m Dana (dana@acme.co) from Acme, +1 555 0100. Quote for 50 seats.'),
+    ('sales',   'Marco at Globex here — marco@globex.io. We need enterprise pricing.'),
+    ('support', 'Logged in as pat@example.com, phone +1 555 0142. Cannot reset password.'),
+    ('support', 'User kim@other.io reporting 500s since the deploy.')
+)
+select
+  channel,
+  public.ai_extract_agg(message) as entities
+from threads
+group by channel
+order by channel;
+```
+Demo Mode results (609–639): JSON lists of contacts for Dana, Marco, pat and kim.
+
+## 3. User-visible strings
+
+**`sql-panel.tsx`**
+- 1221–1222: the menu button, a `Sparkles` icon plus `AI demos`.
+- 1232: `Provider`. 1247: `OpenAI`. 1270: `Supabase AI`.
+- 1254 (tooltip when enabled): `'Route the AI functions at AI_INFERENCE_API_HOST'`
+- 1255 (tooltip when disabled): `'Supabase AI needs a local project running \`supabase functions serve\` with AI_INFERENCE_API_HOST set'`
+- 1276: `Supabase AI is local-only — this project is hosted, so demos run on OpenAI.` This also shows in Demo Mode, where nothing runs at all.
+- Menu labels and descriptions: see §2 (386–512).
+- Toasts:
+  - 991: `` `${demo.label} (demo)` `` with description `` `${rows.length} row${…} returned` ``
+  - 1019: `demo.label` with the same row-count description
+  - 1023: `` `${demo.label} failed` `` with description `firstLine(error)`
+- 1026: `'Network error occurred'`
+- 1010 (activity log): `` `AI demo: ${demo.label}` ``
+- Header, 1125/1126: `'Demo mode — results are simulated'` / `'Management API access — use with caution'`
+- Results area:
+  - 1384: `'Query executed'` / `'Query failed'`
+  - 1500: `Query executed successfully. No rows returned.`
+  - 1512: `Run a query to see results here. ⌘⏎ executes.`
+- Footer, 1534: `'Simulated · no database contacted'` / `'Read-only role · Management API'`
+- 1304: `Run ⌘⏎`. 1336 (placeholder): `SELECT * FROM your_table LIMIT 10;`
+- Loading has no text: only a `Loader2` spinner on Run (1300), and the menu items are disabled while a query runs (1283).
+- The full error text appears in a destructive alert at 1440–1446.
+
+**`sql-error-messages.ts`**
+- 28: `` `${result.error}\n\nThe ai_* functions come from the supa_aisql extension, which is not installed on this project. Install it with:\n\n  select dbdev.install('JesseVent/supa_aisql');\n  create extension "JesseVent/supa_aisql";\n\nRequires database.dev to be enabled — see https://database.dev/installer` ``
+- 34: `'Unknown error'`
+
+**`sql-schema-browser.tsx`**
+- 298: `AI functions`. 301: `demo` badge. 313: `ƒ`.
+- 330: `Drag or click a table, column, or function to insert it`
+
+**API routes**
+- `api/sql/route.ts:12`: `'OAuth access token required to execute SQL. Reconnect via OAuth.'`
+- `:25`: `'Query is required'`. `:33`: `'Failed to execute SQL'`
+- `api-auth.ts:268`: `'Extension is not responding. Open the extension once to reconnect, or switch to OAuth.'`
+
+**Errors raised in the database or edge function**, which reach the user as raw text:
+- In-repo migration 96/100/104:
+  - `'AI function call returned non-JSON body (HTTP %)'`
+  - `'AI function call returned no body (HTTP %)'`
+  - `'AI function call failed (HTTP %): %'`
+- In-repo edge function:
+  - 284: `'Missing required fields: action, input'`
+  - 288: `` `Unknown action "${action}". Valid values: …` ``
+  - 254: `'embed action requires provider=openai (Supabase built-in inference does not expose embeddings via this API)'`
+- Extension 1.0.1, which is what actually runs:
+  - `'supa_aisql extension not configured.\nRun: select ai.deploy(''your-project-ref'');'`
+  - `'No SQL-call secret configured — the edge function will reject this call.…'`
+  - `'AI function returned non-JSON (HTTP %): %'`
+  - `'AI function call failed (HTTP %): %'`
+  - `edge.ts:164` `'provider=supabase is local-only. Set AI_INFERENCE_API_HOST to an Ollama or Llamafile server…'`
+  - `edge.ts:197` `'Forbidden: this function is callable only from SQL'`
+  - `'OPENAI_API_KEY secret is not set'`
+
+**Edge Functions panel text** comes from `function-schemas.ts:6–34`, e.g. `'and "supabase" (built-in inference, no key, default model mistral).'`
+
+**Emoji:** I saw none in these files. The icons are lucide components, and `⌘⏎` and `→` are symbols, not emoji. My automated emoji grep did not run, because macOS `grep` has no `-P` option.
+
+## 4. Prompts sent to the model
+
+**Supplied by the demos (`sql-panel.tsx`)**
+- 406: `'Summarize the following in one sentence.'`
+- 424: `'Summarize this in one punchy sentence.'`
+- 389: the Tagline input is itself a prompt (quoted in §2).
+
+**In-repo edge function `supabase/functions/ai/index.ts`** (`systemPromptFor`, 133–165)
+- 138 (summary): `'Summarize the input clearly and briefly in 1–3 sentences.'`
+- 142 (summarize_agg): `'You are summarizing a group of items at once. Read all of them, then write 1–3 concise sentences that capture the key themes shared across the whole group. Do not list items individually.'`
+- 146 (classify): `` `You are a text classifier. Classify the input into exactly one of these categories: ${cats}. Respond with ONLY the category label and nothing else — no punctuation, no explanation.` ``
+- 149 (sentiment): `'You are a sentiment analyzer. Respond with EXACTLY one lowercase word: positive, negative, or neutral. Nothing else.'`
+- 151–153 (extract): `` `Extract information from the input. Return ONLY a valid JSON object (no markdown fences, no surrounding prose) using these keys: ${… || 'name, email, company, date, amount'}. Use null for any field that is not present.` ``
+- 155–157 (translate): `` `Translate the following text into ${… || 'Spanish'}. Return ONLY the translation — no explanations, no quotation marks.` ``
+- 160 (redact): `` `Redact the following PII types from the input: ${types}. Replace every occurrence of each with the token [REDACTED]. Preserve all non-PII text exactly as written. Return ONLY the redacted text.` ``
+- 136 (complete): no default prompt; it uses the caller's `system` if given.
+- 260: for the Supabase provider, the prompt is `` `${system}\n\n${req.input}` ``.
+- Defaults: `gpt-4o-mini`, `text-embedding-3-small`, `mistral`.
+
+**In-repo migration:** contains no prompts; it only passes parameters through.
+
+**Extension `/Users/jvent/Dev/supabase/supabase-aisql/src/actions.ts`** (what actually runs; default model `gpt-5.4-mini`)
+- 93: `'Summarize the input clearly and briefly in 1-3 sentences.'`
+- 98: the SQL default for `ai_summary` is `'Summarize this text in 1–3 concise sentences.'`
+- 111: `'Summarize this group of items in 1-3 concise sentences capturing key themes. Do not list items individually.'`
+- 118: `` `Classify the input into exactly one of: ${…}. Respond with ONLY the label.` ``
+- 134: `'Respond with EXACTLY one word: positive, negative, or neutral.'`
+- 147: `` `Extract info as JSON using keys: ${… || 'name, email, company, date, amount'}. Return ONLY valid JSON, no prose. Use null for missing fields.` ``
+- 177: `` `Translate into ${… || 'Spanish'}. Return ONLY the translation.` ``
+- 194: `` `Redact these PII types: ${…}. Replace each with [REDACTED]. Return ONLY the redacted text.` ``
+
+## 5. How a demo runs end to end
+
+1. Picking a menu item calls `runAiDemo` (973). It replaces the active tab's SQL without asking (977).
+2. **Demo Mode** (`DEMO_CONNECTION_ID`): it waits 600–1000 ms, then shows `AI_DEMO_MOCK[label]` (983–996). Nothing is contacted.
+3. **Live:** `apiFetch('/api/sql', activeConnection, {query})` sends the connection details as `X-Supabase-*` headers to `src/app/api/sql/route.ts`. That route builds an MCP client (`mcpClientFromRequest`), gets the project ref from the project URL (`projectRefFromUrl`), and calls `execute_sql` on `https://mcp.supabase.com/mcp`. This needs an OAuth access token on the connection. The client is not created read-only.
+4. **In the database:** `public.ai_*` (from the `supa_aisql` extension) calls `public._ai_call`. That uses `extensions.http` to POST to `'https://' || project_ref || '.supabase.co/functions/v1/ai'`, with a `Bearer &lt;anon_key&gt;` header and an `x-ai-sql-secret` header, both read from `ai._config`.
+5. **Edge function:** this is the one `ai.deploy()` deployed from the extension, not the repo file. It calls OpenAI (`OPENAI_API_KEY`, optionally `OPENAI_BASE_URL`), or `ai.Session('mistral')` when `AI_INFERENCE_API_HOST` is set.
+6. **Back in the panel:** results are parsed, `withAiInstallHint` adds the install hint if needed, and the rows render.
+
+**Setup a project needs:**
+- `select dbdev.install('JesseVent/supa_aisql'); create extension "JesseVent/supa_aisql";`
+- A Vault secret `ai_access_token` holding a personal access token (`sbp_…`), then `select ai.deploy('&lt;ref&gt;')`. This sets the `AI_SQL_SECRET` function secret and fills `ai._config`.
+- The `OPENAI_API_KEY` function secret.
+- The `http` and `supabase_vault` extensions.
+
+**Demo Mode with no connection:**
+- All 11 demos return their canned results.
+- The schema browser shows 5 made-up functions with a `demo` badge.
+- The Supabase AI button is disabled, because the demo connection's URL is `https://demo-project.supabase.co` (`demo-data.ts:21`).
+
+**Local-only gate** (commit `fb82bce`): `supportsLocalInference` (370–378) checks whether the connected project's URL is localhost, 127.0.0.1 or ::1. `effectiveProvider` (835–836) falls back to OpenAI otherwise, the button is disabled at 1251, and the note at 1274–1278 explains why.
+
+## 6. What looks broken or risky for a live demo
+
+1. **Tone.** 8 of 11 demos (1–3 and 5–10), their canned results, and the column name `why_hire_jesse` are a job pitch. Classify's sample text is also self-praise (`'This devtool is incredible…'`). The surname is inconsistent: the demos say "Jesse Davies", but the site metadata says "Jesse Vent" (`layout.tsx:45,87`).
+2. **The Supabase AI provider probably can't work from this panel** (traced in code, not run):
+   - For a `localhost` URL, `projectRefFromUrl` returns null, so `/api/sql` returns 401 `'OAuth access token required…'`.
+   - For `127.0.0.1`, it returns the ref `127`, which is bogus.
+   - Even if the SQL did reach a local database, the extension's `_ai_call` always posts to `https://&lt;ref&gt;.supabase.co`, never to a local `functions serve`.
+   - So the only case where the button is enabled is a case where it can't run.
+3. **The repo migration is stale and would break things.** `supabase/migrations/20260604000000_ai_functions.sql`:
+   - Still has the placeholders `YOUR_PROJECT_REF` and `YOUR_ANON_OR_SERVICE_KEY` (84, 86).
+   - Defines `ai_complete2`, but the demos call `ai_complete`.
+   - Sends no `x-ai-sql-secret` header.
+   - Refers to "an earlier migration" that doesn't exist; this is the only migration file.
+   - Running `db push` or `db reset` would replace the extension's `_ai_call`, and every demo would fail.
+4. **The repo edge function is stale.** `supabase/functions/ai/index.ts`:
+   - Has no secret check.
+   - Doesn't gate the Supabase provider.
+   - Uses `gpt-4o-mini` and `deno.land/x/openai@v4.24.0`.
+   - Its header claims "no key needed".
+   - Running `supabase functions deploy ai` from this repo would overwrite the extension's function. Anyone with the anon key could then call it.
+5. **Out-of-date descriptions:**
+   - `function-schemas.ts:5–35` describes the stale repo version, and the Edge Functions panel shows that text.
+   - `README.md:16,204` advertise `ai_complete2`.
+   - `README.md:3` says "Built as a portfolio project…".
+   - The README's project-structure section leaves out `functions/ai`, `migrations` and `extension/`.
+6. **Raw error output.** `'AI function call failed (HTTP %): %'` includes the raw JSON body (e.g. `{"error":"OPENAI_API_KEY secret is not set"}`). It appears unformatted in the alert and as the toast headline. The install hint names a personal namespace (`JesseVent/supa_aisql`) and only appears for "function does not exist" errors. "Not configured" and 403 errors get no hint.
+7. **Inaccurate footer.** `'Read-only role · Management API'` (1534) is wrong. Queries go through MCP (`route.ts:5–7`) and the client isn't read-only. The header's "Management API" wording has the same problem.
+8. **Re-running in Demo Mode.** After a demo inserts its SQL, pressing Run returns generic fake rows (`'Demo Result 1'`…, 333–340) instead of the canned AI results.
+9. **Smaller issues:**
+   - The schema browser's made-up list says `ai_sentiment` returns `'jsonb'` (`sql-schema-browser.tsx:24`); it actually returns text.
+   - It also lists `ai_summary`, which no demo uses. Commit `9326d3a` says `supa_aisql` doesn't ship `ai_summary`, but the local 1.0.1 does (line 829). I didn't check which version is published.
+   - The provider toggle has no effect on the two aggregate demos.
+   - Summarize rows makes 5 model calls and Classify makes 3, so expect live latency.
+   - The project ref `jqjaisrrpoemnrnevmvf` is hard-coded, but only in a test (`sql-highlight.test.ts:52`).
+   - There are no TODO or FIXME comments in the feature files.
+
+Related, outside this feature: the `supabasehire.me` branding appears across the app (`layout.tsx:10,130`, `app-sidebar.tsx:106`, `page.tsx:928`, `README.md:132,160,241`, `supa-agent-config.ts:27`).
+
+## 7. Uncommitted work
+`git status --short` shows:
+- `M src/components/agent-prism/TraceViewer/TraceViewer.tsx`
+- `M src/lib/realtime-trace-source.ts`
+- `M supabase/functions/agent-query/index.ts`
+- `?? .entire/`
+
+`git diff --stat`: 3 files changed, 44 insertions(+), 31 deletions(-).
+
+None of these touch the AI functions feature. Searching the diff for `ai_`, provider, OpenAI, `sql-panel` and `supa_aisql` found nothing; the changes are trace-viewer, realtime and agent-query work.
+
+**Not checked:** I didn't run the app, a database or the edge function. I didn't verify the published database.dev version, the activity-log panel's display, or whether this app can create a connection to a local project at all.</result>
+<usage><subagent_tokens>152873</subagent_tokens><tool_uses>32</tool_uses><duration_ms>238522</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>ae58a63cdb683e1c9</task-id>
+<tool-use-id>toolu_01M7fTyoGx7whXkrnxPNHiMK</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-jvent-Dev-supabase-supabase-devtool/4070e685-2a51-459c-a021-a99e4fede3ac/tasks/ae58a63cdb683e1c9.output</output-file>
+<status>completed</status>
+<summary>Agent "Find job-pitch copy" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I found three kinds of job-pitch content. The **AI SQL demo queries in `src/components/sql-panel.tsx`** are by far the worst: about 18 strings of "hire Jesse" jokes that users see in the SQL panel. Next are the **author and LinkedIn links** in the header, footer and SEO author fields, plus an agency link. Last is the **brand string `supabasehire.me`**, which appears 30 times across 17 tracked files.
+
+The landing hero, the feature cards, the demo data in `src/lib/demo-data.ts`, and the PostHog event names have no job-hunt tone. Line numbers below are from the current working tree.
+
+## 1. Job-hunt / self-promotion copy (grouped by file)
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/components/sql-panel.tsx — user-visible UI (SQL panel → AI demo dropdown; the SQL is loaded into the editor and run)
+Button labels and descriptions are rendered at :1280-1288. The demo-mode results come from `AI_DEMO_MOCK` at :531.
+- :389-392 "AI: Tagline": `'Write a compelling one-sentence pitch for why Supabase should hire Jesse Davies, ' … 'AI agent, and AgentPrism trace visualization — all to apply for this job.'` … `as pitch`
+- :399-405 "AI: Summarize text": `'Jesse Davies is a full-stack developer based in Adelaide, Australia. ' … 'as a live job application to Supabase.' … 'demonstrating end-to-end platform depth.'`
+- :414 `'Jesse Davies built an entire Supabase developer tool as his job application. Not a cover letter. Not a portfolio link. A fully functional devtool. With dark mode. Who does that?'`
+- :415 `'…He did not know when to stop. Supabase should reward this behaviour.'`
+- :416 `'Jesse is from Adelaide, which means he will never complain about timezone meetings … Hire accordingly.'`
+- :417 `'…debugged them without filing a single angry GitHub issue, and shipped anyway. Saint-level patience.'`
+- :418 `'Jesse built the tool he wished existed. Then he used the tool to apply for the job … most unhinged thing … Probably both.'`
+- :425 column alias `as why_hire_jesse`
+- :434 "AI: Classify" sample row praising the tool: `'This devtool is incredible — it made debugging RLS policies trivial.'`
+- :450-452 "AI: Sentiment": `'I cannot believe how polished this Supabase devtool is … makes you want to build everything on Supabase.'`
+- :459-460 "AI: Extract": `'Hi, I''m Jesse Davies (jesse@example.com) calling from Adelaide on +61 400 000 000. ' || 'I applied for the DX Engineer role at Supabase last week.'`
+- :469 "AI: Embed": `'Hire Jesse Davies — he built a full Supabase developer tool as his job application.'`
+- :478-479 "AI: Translate": `'Jesse built a complete Supabase developer tool — … — just to apply for this job.'`
+- :487 "AI: Redact": `'Logged in as jesse@example.com from +61 400 000 000. SSN 123-45-6789 verified identity.'`
+- :494-498 "AI: Summarize agg": a CTE named `pitches` with an `'hiring'` audience. Rows: `'Jesse built a full Supabase devtool as his job application.'`, `'He debugged undocumented Supabase API edge cases and shipped anyway.'`
+- Demo-mode mock results:
+  - :535 `'Hire Jesse Davies — the developer who built a full Supabase dev tool from scratch, …all just to apply for this job.'`
+  - :541 `'Jesse Davies is an Adelaide-based full-stack developer who built a comprehensive Supabase DevTool as a live job application…'`
+  - :547-568 five `why_hire_jesse` rows. Examples: `'…Supabase should at minimum be curious.'`, `'This man has the patience of a saint and the output of three interns.'`, `'This is either deranged or genius.'`
+  - :576-581 extracted `{ name: 'Jesse Davies', email: 'jesse@example.com', location: 'Adelaide', … company: 'Supabase', role: 'DX Engineer' }`
+  - :589 the French translation of the "just to apply for this job" line
+  - :599-601 `audience: 'hiring'`: `'Jesse submitted a fully-featured Supabase devtool as his job application…'`
+- These are fine and can serve as the model for rewrites: "AI: Extract agg" at :513-518 (Dana/Marco/Pat/Kim) and the `QUICK_TEMPLATES` at :343-351.
+- `runAiDemo` (:988-989) saves the demo SQL to `sqlHistory`. `sqlHistory` and `sqlEditorContent` are kept in localStorage (`src/store/supabase-store.ts`:392-393). So returning users may still have `why_hire_jesse` SQL saved after the code changes.
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/app/page.tsx — user-visible UI (top bar shown on landing and when connected)
+- :928 `&lt;h1&gt;` brand: `supabasehire.me` (landing header, shown when not connected)
+- :988 GitHub icon link: `href="https://github.com/JesseVent/supabasehire.me"`
+- :1000-1006 LinkedIn icon link: `href="https://www.linkedin.com/in/jessevent/"`, `title="LinkedIn"`, sr-only `LinkedIn`
+- :1012-1018 agency link: `href="https://agenticlab.com.au"`, `title="AgenticLab"`, link text `agenticlab.com.au`
+- :1248-1249 and :3052-3053, in the service-role warning dialogs: `If you are using the hosted version at supabasehire.me, close this dialog and use an anon key or OAuth instead.` The message is useful; only the domain is the problem.
+- :3335-3345 Settings → About card, "Source Code" button: `https://github.com/JesseVent/supabasehire.me`
+- Checked and neutral: the landing hero at :1451-1466 ("Supabase devtools, in your browser."), the 10 FeatureCards at :1645-1723, the demo toast at :757, and the extension toasts at :484-494.
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/app/layout.tsx
+- :10 `const SITE_URL = 'https://supabasehire.me'`: SEO/metadata. It feeds `metadataBase`, `openGraph.url` and JSON-LD `url`.
+- :45 `authors: [{ name: 'Jesse Vent', url: 'https://github.com/JesseVent' }]`: SEO/metadata
+- :87 JSON-LD `author: { '@type': 'Person', name: 'Jesse Vent', url: 'https://github.com/JesseVent' }`: SEO/metadata
+- :129-137 global footer, user-visible UI on every page:
+  - :130 `supabasehire.me`
+  - :132 `Not affiliated with Supabase`. This is now questionable since the author works at Supabase, so it needs a decision.
+  - :134 GitHub link `https://github.com/JesseVent/supabasehire.me`
+  - :136 LinkedIn link `https://www.linkedin.com/in/jessevent/`
+- Neutral: title, description, keywords, openGraph and twitter text (:11-14, :23-44, :48-59).
+- :121-127 loads an Umami script from `umami.rankuse.com`, which looks like the author's own analytics. It has no job-hunt tone but is tied to the personal site.
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/app/opengraph-image.tsx — SEO/metadata (social card image)
+- :41 `supabasehire.me` is the kicker above "Supabase DevTool". The other text is neutral.
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/app/sitemap.ts — SEO
+- :6 `url: 'https://supabasehire.me'`
+
+### /Users/jvent/Dev/supabase/supabase-devtool/public/robots.txt — SEO
+- :22 `Sitemap: https://supabasehire.me/sitemap.xml`
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/components/app-sidebar.tsx — user-visible UI
+- :106 sidebar brand text `supabasehire.me` (shown when connected)
+
+### /Users/jvent/Dev/supabase/supabase-devtool/src/agent/supa-agent-config.ts — agent system prompt (seen by the LLM, not shown in the UI)
+- :27 `You are operating inside a Supabase development tool (supabasehire.me).`
+- :38 `**You start on the devtool (supabasehire.me). Navigate to Supabase Studio when needed.**`
+- Nothing here mentions the pitch; only the domain name appears.
+
+### /Users/jvent/Dev/supabase/supabase-devtool/README.md — docs
+- :3 `Built as a portfolio project to demonstrate deep familiarity with the Supabase platform — schema introspection, RLS, edge functions, storage, and the Management API.`
+- :132 ``companion [`supabasehire.mes`](https://github.com/supabase/supabasehire.mes) repository``. This URL looks wrong; it points at the supabase org.
+- :160 `The eval harness lives in the \`supabasehire.mes\` repo`
+- :163 `# In supabasehire.mes/`
+- :241-242 `git clone https://github.com/yourusername/supabasehire.me.git` / `cd supabasehire.me`
+
+### /Users/jvent/Dev/supabase/supabase-devtool/package.json
+- :2 `"name": "nextjs_tailwind_shadcn_ts"` is a leftover scaffold name, not job-hunt tone. There is no `description` field.
+- :102 `"@jessevent/supalite-snapshot": "github:JesseVent/supalite-snapshot#22ca306"` is an internal dependency identifier. Leave it.
+
+### /Users/jvent/Dev/supabase/supabase-devtool/vscode-extension/package.json — extension manifest (Marketplace-visible)
+- :6 `"publisher": "jvent"`
+- :10 `"url": "https://github.com/jvent/supabasehire.me"`. The owner is `jvent`, not `JesseVent`, so this link is probably broken.
+- The rest (displayName "Supabase Edge Debug", description) is neutral. `vscode-extension/README.md` is clean.
+- /Users/jvent/Dev/supabase/supabase-devtool/vscode-extension/LICENSE:3 `Copyright (c) 2026 Jesse Ventura`. This is legal text; keep it unless you mean to change the copyright holder.
+
+### Smaller tone items (optional, not about the job)
+- /Users/jvent/Dev/supabase/supabase-devtool/src/components/export-report.tsx:178 `'…Your database security posture looks good! 🎉'` appears in the exported report.
+- Emoji status labels: `query-analyzer.tsx`:1023-1026 (`'⚡ Fast'`, `'👍 Moderate'`, `'🐌 Slow'`), `migration-runner.tsx`:192-193, `export-report.tsx`:94-96, `schema-diagram.tsx`:650 (`📊`). These are functional, not self-promotion.
+
+### Clean (checked, nothing found)
+- `src/lib/demo-data.ts`: generic users, posts and comments (john/jane/bob@example.com). No job-hunt content.
+- PostHog events: all 22 `track()` names are product events (`sql_executed`, `demo_mode_started`, …). None mention hiring.
+- `src/components/AgentSidebar.tsx` empty state, `command-palette.tsx`, `auth-simulator.tsx`, `data-catalog-panel.tsx`, `edge-functions-panel.tsx` sample data.
+- `supabase/functions/*`, `supabase/migrations/*`, `evals/*.ts`, `public/*.svg`, `public/supa-agent.iife.js`, `src/app/icon.svg`, `app-logo.tsx`.
+
+## 2. Every `supabasehire` occurrence (tracked files, 30 total)
+
+| File | Count | Lines | Type |
+|---|---|---|---|
+| README.md | 6 | 132 (×2), 160, 163, 241, 242 | docs |
+| src/app/page.tsx | 5 | 928, 1248, 3052 (UI text); 988, 3339 (GitHub URLs) | UI |
+| src/app/layout.tsx | 3 | 10 (SITE_URL), 130 (footer text), 134 (GitHub URL) | SEO + UI |
+| src/agent/supa-agent-config.ts | 2 | 27, 38 | LLM prompt |
+| src/app/opengraph-image.tsx | 1 | 41 | SEO image |
+| src/app/sitemap.ts | 1 | 6 | SEO |
+| public/robots.txt | 1 | 22 | SEO |
+| src/components/app-sidebar.tsx | 1 | 106 | UI |
+| src/components/logs-panel.tsx | 1 | 608 `` `supabasehire-logs-${safeService}-${safeStart}.json` `` | UI (download filename) |
+| src/components/schema-snapshot.tsx | 1 | 270 `` `supabasehire-snapshot-${safeName}-${date}.json` `` (also shown in the toast at :276) | UI (download filename) |
+| src/lib/supabase-oauth.ts | 1 | 66 `client_name: 'supabasehire.me'` | identifier sent to Supabase when registering the OAuth app; probably shown on Supabase's consent / authorized-apps screen |
+| src/lib/supabase-mcp-client.ts | 1 | 107 `new Client({ name: 'supabasehire.me', … })` | identifier (MCP client name) |
+| instrumentation.ts | 1 | 20 `'service.name': 'supabasehire-devtool'` | identifier (OTel/PostHog service name) |
+| src/lib/extension-bridge.ts | 1 | 9 (comment) | comment |
+| src/components/ui/stat-tile.tsx | 1 | 17 (comment, `discord.supabasehire.me`) | comment |
+| vscode-extension/package.json | 1 | 10 | manifest |
+| .gitignore | 1 | 79 `/supabasehireme/` | identifier |
+
+None of the localStorage or sessionStorage keys use the brand. They are `supabase-debug-storage`, `supabase-agent-config` and `supabase_dcr_client_*`.
+
+Gitignored, local only: `.vercel/project.json` (`"projectName":"supabasehire.me"`), `loop.config.yaml`:5, a comment on `.env` line 1, and the whole `supabasehireme/` Python directory.
+
+## 3. What breaks if the domain or brand string is renamed
+
+1. **SupaAgent extension trusted origins (separate repo).** `/Users/jvent/Dev/supabase/supa-agent/packages/extension/src/entrypoints/content.ts`:19-24 hard-codes `TRUSTED_DEVTOOL_ORIGINS = new Set(['https://supabasehire.me', 'http://localhost:3000', …])`. On a new domain the extension stays silent, and both "Connected via extension" and the credential/proxy bridge stop working, until this list is updated and a new extension version ships. The extension's `host_permissions` are `&lt;all_urls&gt;` plus `mcp.supabase.com` (`wxt.config.js`:93), and `externally_connectable` is localhost only, so those need no change.
+2. **Domain move (not a string rename).** `sitemap.ts`, `robots.txt` and `SITE_URL` (canonical URL, OG URL, `metadataBase`) must change together with the Vercel domain.
+3. **OAuth redirect URIs:** nothing hard-coded. `getCallbackUrl()` uses `window.location.origin` (`supabase-oauth.ts`:89-91), and each origin registers its own client on the fly. A new domain registers a new client automatically. `.env` has `NEXT_PUBLIC_OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET`, but no code references them.
+4. **Safe to rename but externally visible:** the DCR `client_name`, the MCP client name, the OTel `service.name` (it splits PostHog AI traces across the old and new name), and the download filename prefixes (nothing parses them back on import).
+5. **Do not rename with the brand:** `JesseVent/supa_aisql` in `src/lib/sql-error-messages.ts`:28 and its test `sql-error-messages.test.ts`:28. It is the real database.dev package id in an install hint. The same goes for `@jessevent/supalite-snapshot` in `package.json`, `next.config.ts` and `src/lib/backup.ts`.
+6. The git remote is `github.com/JesseVent/supabasehire.me`. Renaming the repo would make GitHub redirect the links in page.tsx and layout.tsx, but they should still be updated.
+
+## What I did not check
+- The live deployment: Vercel domain and env settings, the rendered OG image, and Supabase's real OAuth consent screen. That the `client_name` is shown there is my inference.
+- The supa-agent repo beyond a search for `supabasehire`. I did not audit its UI copy for tone.
+- The contents of `supabasehireme/`, `.claude/`, `.agents/`, `.zscripts/`, `.agent-loop/`, and the `evals/skills/` reference markdown. These are gitignored or vendored and not served.
+- Binary assets (fonts, PNGs, `sample-analytics.parquet`, the `.vsix`) were not inspected for embedded text.
+- I did not review every string in all 202 source files by eye. I relied on keyword searches (hire, job, pitch, portfolio, LinkedIn, author name, emoji, exclamation marks, "this devtool", example emails), cross-checked with plain `grep` because the shell's `grep` wrapper skips gitignored files.</result>
+<usage><subagent_tokens>152936</subagent_tokens><tool_uses>66</tool_uses><duration_ms>274431</duration_ms></usage>
+</task-notification>
+
+---
+
+i just want the text removed for why they shoould hire me..
+
+---
+
+i just want the text removed for why they shoould hire me..
+
+---
+
+the first changes you did was fine you can roll it back and o wide again..
+
+---
+
+test in agent browser and then cmmit and deploy
+
+---
+
+maybe we call it Supacoat [Image #1]
+
+---
+
+commit deploy
+
+---
+
+[Image #3] these tables are not rendering correctly
+
+---
+
+what calls catalog/load? i cant wipe existing column descriptions even though they dont existi n supabase
+
+---
+
+do iit
