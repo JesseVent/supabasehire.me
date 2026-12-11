@@ -1,4 +1,4 @@
-# Supabase DevTool
+# Supacoat
 
 A web-based inspector and debugger for Supabase projects. Covers schema introspection, RLS, edge functions, storage, SQL and AI functions callable from SQL.
 
